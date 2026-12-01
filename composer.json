@@ -17,7 +17,7 @@
     "require": {
         "php": "^8.2",
         "bensampo/laravel-embed": "^3.1.0",
-        "filament/filament": "^4.0|^5.0",
+        "filament/filament": "^4.17.1|^5.12.1",
         "illuminate/contracts": "^11.0|^12.0|^13.0"
     },
     "require-dev": {
