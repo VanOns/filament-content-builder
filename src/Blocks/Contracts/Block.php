@@ -3,6 +3,7 @@
 namespace VanOns\FilamentContentBuilder\Blocks\Contracts;
 
 use Filament\Forms\Components\Builder\Block as BuilderBlock;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Str;
 use ReflectionNamedType;
@@ -58,7 +59,8 @@ abstract class Block
             return static::schema();
         }
 
-        $schema = Schema::make()->components(static::schema());
+        $components = static::schema();
+        $schema = Schema::make()->components($components);
 
         if (!method_exists($schema, 'deferLoading')) {
             // Only throw when the block set it explicitly; the config default is skipped silently.
@@ -74,7 +76,38 @@ abstract class Block
 
         $schema->deferLoading($deferLoading);
 
+        if ($deferLoading) {
+            static::addMissingKeys($components);
+        }
+
         return $schema;
+    }
+
+    /**
+     * Without a key, Filament reuses the centered loading placeholder as the wrapper of the first component.
+     * The builder item is part of the full key, so the index is enough to keep it unique.
+     *
+     * @param array<mixed> $components
+     */
+    protected static function addMissingKeys(array $components): void
+    {
+        foreach (array_values($components) as $index => $component) {
+            if (!$component instanceof Component || $component->hasStatePath()) {
+                continue;
+            }
+
+            $key = (new ReflectionProperty($component, 'key'))->getValue($component);
+
+            if (is_string($key)) {
+                continue;
+            }
+
+            // Tabs and sections have a key closure that returns null when they have no label.
+            $component->key(
+                fn (Component $component): string => $component->evaluate($key) ?? "deferred-block-component-{$index}",
+                isInheritable: $key !== null && $component->isKeyInheritable(),
+            );
+        }
     }
 
     public function __construct(public array $data)
